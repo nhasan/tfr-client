@@ -1,0 +1,68 @@
+[
+ {
+  "notam_id": "6/2793",
+  "facility": "ZMA",
+  "state": "FL",
+  "type": "VIP",
+  "description": "West Palm Beach, FL, Tuesday, December 15, 2026 through Wednesday, December 16, 2026 Local",
+  "mod_date": "12/11/2026 21:51:00",
+  "mod_abs_time": "202612112151",
+  "is_new": "N",
+  "gid": "6/2793"
+ },
+ {
+  "notam_id": "6/2789",
+  "facility": "ZLC",
+  "state": "UT",
+  "type": "HAZARDS",
+  "description": "  UT, Wednesday, December 16, 2026 UTC",
+  "mod_date": "12/11/2026 21:07:00",
+  "mod_abs_time": "202612112107",
+  "is_new": "N",
+  "gid": "6/2789"
+ },
+ {
+  "notam_id": "6/2667",
+  "facility": "ZDC",
+  "state": "VA",
+  "type": "SPACE OPERATIONS",
+  "description": "WALLOPS, VA, Thursday, December 17, 2026 Local",
+  "mod_date": "12/11/2026 17:02:00",
+  "mod_abs_time": "202612111702",
+  "is_new": "N",
+  "gid": "6/2667"
+ },
+ {
+  "notam_id": "6/2481",
+  "facility": "ZAN",
+  "state": "AK",
+  "type": "SECURITY",
+  "description": "Clear, AK, Sunday, November 1, 2026 through Sunday, March 14, 2027 Local",
+  "mod_date": "10/26/2026 17:05:00",
+  "mod_abs_time": "202610261705",
+  "is_new": "N",
+  "gid": "6/2481"
+ },
+ {
+  "notam_id": "1/5060",
+  "facility": "FDC",
+  "state": "USA",
+  "type": "SPECIAL",
+  "description": "  USA, Wednesday, September 29, 2021 UTC",
+  "mod_date": "01/27/2024 08:23:00",
+  "mod_abs_time": "202401270823",
+  "is_new": "N",
+  "gid": null
+ },
+ {
+  "notam_id": "6/2793",
+  "facility": "ZMA",
+  "state": "FL",
+  "type": "VIP",
+  "description": "West Palm Beach, FL, Tuesday, December 15, 2026 through Wednesday, December 16, 2026 Local",
+  "mod_date": "12/11/2026 21:51:00",
+  "mod_abs_time": "202612112151",
+  "is_new": "N",
+  "gid": "6/2793"
+ }
+]
