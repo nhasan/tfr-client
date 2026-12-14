@@ -1,0 +1,34 @@
+plugins {
+    kotlin("jvm") version "2.5.0"
+    kotlin("plugin.serialization") version "2.5.0"
+    application
+}
+
+group = "com.nadmm"
+version = "1.0.0"
+
+repositories {
+    mavenCentral()
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("org.postgresql:postgresql:42.7.5")
+    implementation("org.slf4j:slf4j-api:2.0.19")
+    implementation("ch.qos.logback:logback-classic:1.6.8")
+
+    testImplementation(kotlin("test"))
+    testImplementation("io.zonky.test:embedded-postgres:2.1.0")
+}
+
+application {
+    mainClass = "com.nadmm.tfr.MainKt"
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
