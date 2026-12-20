@@ -60,7 +60,16 @@ class TfrParser(private val root: XmlElement) {
     // The area group being read, for its AREA
     private val areaAlt = HashMap<String, String>()
     private val areaTime = HashMap<String, String>()
-    private var areaSchedules = 0
+    // Keep the full schedule separate from the first-window legacy XML projection.
+    val schedules = mutableMapOf<XmlElement, MutableList<AreaSchedule>>()
+    private val window = mutableMapOf<String, String>()
+    private val areaDays = mutableListOf<String>()
+    private val windowDays = mutableListOf<String>()
+    private val windows = mutableListOf<ScheduleWindow>()
+    private var scheduled: Boolean? = null
+    private var areaIndex = 0
+    private var shapeIndex = 0
+    private var firstShape = 0
     private var areaName: String? = null
     private val areaParts = ArrayList<Part>()
     private var part = Part()
@@ -97,7 +106,10 @@ class TfrParser(private val root: XmlElement) {
             }
             factory.newSAXParser().parse(ByteArrayInputStream(detail), Handler())
         } catch (e: Exception) {
-            tfr?.let { root.children.remove(it) }
+            tfr?.let {
+                root.children.remove(it)
+                schedules.remove(it)
+            }
             throw e
         } finally {
             tfr = null
@@ -135,6 +147,8 @@ class TfrParser(private val root: XmlElement) {
             "Aac" -> aac.clear()
             "Not" -> {
                 tfr = XmlElement("TFR").also { root.append(it) }
+                areaIndex = 0
+                shapeIndex = 0
                 replacedId = null
                 replacedYear = null
                 replacedSeq = null
@@ -142,11 +156,18 @@ class TfrParser(private val root: XmlElement) {
                 purpose = null
                 html = null
             }
+            "ScheduleGroup" -> {
+                window.clear()
+                windowDays.clear()
+            }
             "TFRAreaGroup" -> {
                 inAreaGroup = true
                 areaAlt.clear()
                 areaTime.clear()
-                areaSchedules = 0
+                areaDays.clear()
+                windows.clear()
+                scheduled = null
+                firstShape = shapeIndex
                 areaName = null
                 areaParts.clear()
                 partOp.clear()
@@ -169,13 +190,20 @@ class TfrParser(private val root: XmlElement) {
         val raw = text.toString()
 
         if (inAreaGroup && DIST_VER.matches(elem)) areaAlt[elem] = raw
-        if (inAreaGroup && path.isNotEmpty() && path.last() == "ScheduleGroup" && areaSchedules == 0) {
-            areaTime[elem] = raw.trim()
-        } else if (inAreaGroup && elem == "ScheduleGroup") {
-            areaSchedules++
+        val trimmed = raw.trim()
+        if (inAreaGroup) when {
+            parentsEnd("ScheduleGroup") -> {
+                if (elem == "dayCode") windowDays += trimmed else window[elem] = trimmed
+            }
+            elem == "ScheduleGroup" -> {
+                if (windows.isEmpty()) areaTime.putAll(window)
+                windows += scheduleWindow()
+            }
+            parentsEnd("aseTFRArea") && elem == "dayCode" -> areaDays += trimmed
+            parentsEnd("aseTFRArea") && elem == "isScheduledTfrArea" ->
+                scheduled = trimmed.lowercase().toBooleanStrictOrNull()
         }
 
-        val trimmed = raw.trim()
         when {
             inAreaGroup && parentsEnd("TFRAreaGroup", "aseTFRArea") && elem == "txtName" -> areaName = trimmed
             parentsEnd("aseShapes", "AseUid") && elem == "codeId" -> part.id = trimmed
@@ -224,12 +252,25 @@ class TfrParser(private val root: XmlElement) {
                     setAreaAttrs(shape)
                     shape.append(XmlText(shapePoints.joinToString(" ")))
                     tfr.append(shape)
+                    shapeIndex++
                 }
                 shapePoints.clear()
             }
             elem == "TFRAreaGroup" -> {
                 val area = areaNode()
-                if (area.hasChildren) tfr?.append(area)
+                if (tfr != null) {
+                    if (area.hasChildren) tfr.append(area)
+                    val index = if (area.hasChildren) areaIndex++ else null
+                    if (windows.isNotEmpty() || areaDays.isNotEmpty() || scheduled == true) {
+                        schedules.getOrPut(tfr) { mutableListOf() } += AreaSchedule(
+                            areaIndex = index,
+                            shapeIndices = (firstShape until shapeIndex).toList(),
+                            scheduled = scheduled,
+                            dayCodes = areaDays.toList(),
+                            windows = windows.toList(),
+                        )
+                    }
+                }
                 inAreaGroup = false
                 groups++
             }
@@ -315,6 +356,19 @@ class TfrParser(private val root: XmlElement) {
         }
         value = perlInt(feet + 0.5).toString()
         return value + if (code == "HEI") "A" else "M"
+    }
+
+    private fun scheduleWindow(): ScheduleWindow {
+        // An unsupported value must remain visible to the consumer as an invalid time.
+        fun time(name: String) = window[name]?.let { if (DATE_TIME.matches(it)) "${it}Z" else it }
+        return ScheduleWindow(
+            active = time("dateEffective"),
+            expires = time("dateExpire"),
+            dailyStart = time("startTime"),
+            dailyEnd = time("endTime"),
+            separate = window["isTimeSeparate"]?.lowercase()?.toBooleanStrictOrNull(),
+            dayCodes = windowDays.toList(),
+        )
     }
 
     private fun setAreaAttrs(node: XmlElement) {

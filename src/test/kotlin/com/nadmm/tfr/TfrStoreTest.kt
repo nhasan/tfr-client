@@ -76,6 +76,36 @@ class TfrStoreTest {
     }
 
     @Test
+    fun plainRestDataIsIdenticalBeforeAndAfterTheScheduleColumnIsAdded() {
+        val root = XmlElement("TFRList")
+        val parser = TfrParser(root)
+        parser.parse(javaClass.getResource("/faa/download/detail_6_2481.xml")!!.readBytes(), "Security")
+        val now = Instant.parse("2026-12-20T02:22:19Z")
+        val original = TfrJson.fromList(root)
+        store.replaceAll(original, now)
+        val before = query("select data from tfrs order by seq, notam_id")
+        pg.postgresDatabase.connection.use { connection ->
+            connection.createStatement().use { it.execute("ALTER TABLE tfrs DROP COLUMN schedules") }
+        }
+        val optIn = "select data, to_jsonb(tfrs)->'schedules' as schedules from tfrs order by seq, notam_id"
+        assertEquals(before.single() + listOf(null), query(optIn).single())
+        store.ensureSchema()
+        // JDBC reads an absent key as SQL NULL and a present, unset column as JSON null.
+        // Node's pg driver decodes both as null.
+        assertEquals(before.single() + "null", query(optIn).single())
+        store.replaceAll(TfrJson.fromList(root, parser.schedules), now)
+        assertEquals(before, query("select data from tfrs order by seq, notam_id"))
+        assertEquals(before.single().first(), query(optIn).single().first())
+        assertEquals(
+            listOf(listOf("Tuesday", "2027-03-14T13:00:00Z", "4")),
+            query("SELECT schedules#>>'{4,dayCodes,0}', schedules#>>'{4,windows,0,dailyEnd}', " +
+                "schedules#>>'{4,shapeIndices,0}' FROM tfrs")
+        )
+        store.replaceAll(original, now)
+        assertEquals(before.single() + "null", query(optIn).single())
+    }
+
+    @Test
     fun keepsTheLastOfARepeatedNotam() {
         store.replaceAll(listOf(Tfr("6/2793", name = "First"), Tfr("6/2793", name = "Second")), Instant.now())
         assertEquals(listOf(listOf("Second")), query("SELECT name FROM tfrs"))

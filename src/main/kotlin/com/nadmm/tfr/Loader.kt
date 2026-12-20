@@ -66,7 +66,7 @@ class Loader(
         if (written) {
             write(outputDir.resolve(LIST_FILE), XmlWriter.write(root))
             write(outputDir.resolve(CONTROL_FILE), "Loaded $loaded TFRs")
-            store?.replaceAll(TfrJson.fromList(root), now)
+            store?.replaceAll(TfrJson.fromList(root, parser.schedules), now)
         }
         return Result(loaded, failed, written)
     }

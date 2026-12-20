@@ -47,6 +47,7 @@ class TfrStore(private val connect: () -> Connection) {
             )
             // Where it was in the FAA's list, for the API to keep that order
             st.execute("ALTER TABLE tfrs ADD COLUMN IF NOT EXISTS seq integer")
+            st.execute("ALTER TABLE tfrs ADD COLUMN IF NOT EXISTS schedules jsonb")
             st.execute(
                 "CREATE TABLE IF NOT EXISTS tfr_sync_state (" +
                     "id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1), last_load timestamptz, count integer)"
@@ -64,13 +65,13 @@ class TfrStore(private val connect: () -> Connection) {
         try {
             conn.createStatement().use { it.execute("DELETE FROM tfrs") }
             conn.prepareStatement(
-                "INSERT INTO tfrs (notam_id, type, name, city, state, facility, active, expires, data, loaded, seq) " +
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?) " +
+                "INSERT INTO tfrs (notam_id, type, name, city, state, facility, active, expires, data, loaded, seq, schedules) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb) " +
                     // One FAA detail can repeat a NOTAM; the last one read stands
                     "ON CONFLICT (notam_id) DO UPDATE SET type = EXCLUDED.type, name = EXCLUDED.name, " +
                     "city = EXCLUDED.city, state = EXCLUDED.state, facility = EXCLUDED.facility, " +
                     "active = EXCLUDED.active, expires = EXCLUDED.expires, data = EXCLUDED.data, loaded = EXCLUDED.loaded, " +
-                    "seq = EXCLUDED.seq"
+                    "seq = EXCLUDED.seq, schedules = EXCLUDED.schedules"
             ).use { insert ->
                 for ([seq, tfr] in tfrs.withIndex()) {
                     insert.setString(1, tfr.notamId)
@@ -84,6 +85,7 @@ class TfrStore(private val connect: () -> Connection) {
                     insert.setString(9, TfrJson.json.encodeToString(Tfr.serializer(), tfr))
                     insert.setTimestamp(10, Timestamp.from(now))
                     insert.setInt(11, seq)
+                    insert.setString(12, tfr.schedules.takeIf { it.isNotEmpty() }?.let { TfrJson.json.encodeToString(it) })
                     insert.addBatch()
                 }
                 insert.executeBatch()
