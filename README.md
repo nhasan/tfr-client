@@ -2,14 +2,14 @@
 
 [![Tests](https://github.com/nhasan/tfr-client/actions/workflows/test.yml/badge.svg)](https://github.com/nhasan/tfr-client/actions/workflows/test.yml)
 
-Loads the FAA's temporary flight restrictions (TFRs) for FlightIntel every few
-minutes, in place of `load_tfr.pl`, the Perl script cron ran. It writes two
-things:
+The Kotlin loader refreshes FAA temporary flight restrictions for FlightIntel.
+It replaces the retired Perl job. It publishes two compatible outputs.
 
-- **`tfr_list.xml`**, the file FlightIntel's released apps download, the same
-  byte for byte as `load_tfr.pl` wrote it, so they need no change.
-- **The `tfrs` table** in Postgres, which FlightIntel-api serves at `/tfrs` as
-  JSON, for app versions to come.
+- FlightIntel-api serves the Postgres rows as JSON at `GET /tfrs`.
+  The Android app requests `GET /tfrs?include=schedules` and can also
+  read the original response.
+- Older apps still download `tfr_list.xml`. Keep its format, first-window
+  times, public path and accompanying `tfr_control.txt` file unchanged.
 
 ## How it works
 
@@ -86,6 +86,22 @@ Absent fields are left out. A part's `op` is `BASE`, `UNION` (added) or `SUBTR`
 `direction`, `CW` or `CCW`. Areas and shapes carry their own altitudes and
 times, and `dailyStart` and `dailyEnd` when they're in effect only some hours
 of each day.
+
+## Area schedules
+
+The existing `data` JSON retains the first window for each area and shape.
+The loader adds a nullable `schedules` JSONB column with an idempotent schema
+upgrade and writes it in the same transaction as `data`. The original API
+continues to select only `data`. Only requests with `include=schedules`
+receive any extra fields. Both services can be upgraded independently.
+An older loader can still replace the rows, leaving `schedules` null.
+
+Each entry records an FAA area group's `scheduled` flag, `dayCodes` and
+all its `windows`. A window's own day codes take precedence. Times are UTC.
+The optional `areaIndex` and list of `shapeIndices` refer to the original
+zero-based arrays in `data`. A group can span multiple outlines or have no
+geometry. Preserve its timing in both cases. Keep this extension out of
+the legacy XML.
 
 ## Build and deploy
 

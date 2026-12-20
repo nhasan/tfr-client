@@ -20,6 +20,7 @@
 package com.nadmm.tfr
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 
 /** An altitude in feet, above sea level (MSL) or the ground (AGL) */
@@ -51,6 +52,27 @@ data class Vertex(
 /** Part of an area: its base, or one added to or taken from it (BASE, UNION or SUBTR) */
 @Serializable
 data class Part(val op: String, val vertices: List<Vertex>)
+
+/** One FAA ScheduleGroup. Dates and clock times are UTC. */
+@Serializable
+data class ScheduleWindow(
+    val active: String? = null,
+    val expires: String? = null,
+    val dailyStart: String? = null,
+    val dailyEnd: String? = null,
+    val separate: Boolean? = null,
+    val dayCodes: List<String> = emptyList(),
+)
+
+/** Indexes are zero-based in the existing REST arrays. Some groups have no geometry. */
+@Serializable
+data class AreaSchedule(
+    val areaIndex: Int? = null,
+    val shapeIndices: List<Int> = emptyList(),
+    val scheduled: Boolean? = null,
+    val dayCodes: List<String> = emptyList(),
+    val windows: List<ScheduleWindow> = emptyList(),
+)
 
 /** An area of a TFR, its limits and times, and its parts */
 @Serializable
@@ -104,6 +126,8 @@ data class Tfr(
     val text: String? = null,
     val shapes: List<Shape> = emptyList(),
     val areas: List<Area> = emptyList(),
+    /** Stored separately so even the original API can keep serving its exact JSON. */
+    @Transient val schedules: List<AreaSchedule> = emptyList(),
 )
 
 /** The TFR list's elements as [Tfr]s */
@@ -115,7 +139,11 @@ object TfrJson {
 
     private val ALTITUDE = Regex("(\\d+)([AM])")
 
-    fun fromList(root: XmlElement): List<Tfr> = root.childrenNamed("TFR").mapNotNull(::fromTfr)
+    fun fromList(
+        root: XmlElement, schedules: Map<XmlElement, List<AreaSchedule>> = emptyMap(),
+    ): List<Tfr> = root.childrenNamed("TFR").mapNotNull { node ->
+        fromTfr(node)?.copy(schedules = schedules[node].orEmpty())
+    }
 
     fun fromTfr(tfr: XmlElement): Tfr? {
         fun text(name: String) = tfr.child(name)?.text?.takeIf { it.isNotEmpty() }
